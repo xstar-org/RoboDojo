@@ -18,6 +18,10 @@ MAX_INPROC_RESTARTS = 3
 parser = argparse.ArgumentParser()
 parser.add_argument("--task_name", type=str)
 parser.add_argument("--num_envs", type=int, default=1, help="Number of environments to spawn.")
+parser.add_argument(
+    "--compact_fluid_mesh", action="store_true",
+    help="Reduce isosurface buffer capacity for small fluid sets on the CPU/USD pipeline.",
+)
 parser.add_argument("--batch_cpu_controls", action="store_true",
                     help="Batch gripper reads and control targets for CPU multi-environment evaluation.")
 parser.add_argument(
@@ -146,6 +150,7 @@ simulation_app = app_launcher.app
 from omegaconf import OmegaConf
 
 from env.global_configs import *
+from env.scene_manager.fluid_mesh import FluidMeshCapacityError
 from src.eval_client.eval_env import create_eval_env
 from utils.cluttered_generator import UnStableError
 from utils.load_file import load_yaml
@@ -340,6 +345,8 @@ def main():
     OmegaConf.update(env_cfg, "eval_cfg.num_envs", num_envs, force_add=True)
     if args_cli.batch_cpu_controls:
         env_cfg.eval_cfg.batch_cpu_controls = True
+    if args_cli.compact_fluid_mesh:
+        env_cfg.sim.compact_fluid_mesh = True
     if args_cli.defer_usd_writeback:
         env_cfg.sim.defer_usd_writeback = True
     env_cfg = process_randomization(env_cfg)
@@ -393,6 +400,9 @@ def main():
 
         except UnStableError:
             env.seed_manager.eval_step()
+        except FluidMeshCapacityError:
+            # Keep the current layouts pending for a retry with SDK defaults.
+            raise
         except (ConnectionError, TimeoutError):
             # Policy and observation-provider outages can span many batches.
             # Let the coordinator retry the same layouts once service returns.

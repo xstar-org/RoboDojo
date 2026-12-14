@@ -42,3 +42,29 @@ When an observation provider or policy raises a connection error or timeout,
 the evaluation worker propagates the error. Resume with the same run ID once
 the dependency is available. A coordinator should defer that task and schedule
 ready tasks first. Avoid immediately restarting a worker on a missing input.
+
+## Smaller fluid surface buffers
+
+For Isaac Sim 5.1 fluid evaluations on the CPU/USD pipeline with Fabric
+disabled, pass `--compact_fluid_mesh` to `scripts/eval_policy.sh` or
+`src/eval_client/main.py`. It can be combined with `--batch_cpu_controls` and
+`--defer_usd_writeback`. The flag is off by default.
+
+For each isosurface with 1–8,192 particles and no authored capacity, this
+option sets the PhysX output limits to 262,144 vertices and 524,288 triangles.
+The stock 5.1 values are 1,048,576 and 2,097,152. The particle spacing,
+physical properties, surface extraction grid, smoothing, camera settings
+and simulation cadence remain unchanged. The count threshold is a heuristic
+based on small pouring scenes. It does not bound the surface complexity.
+
+Before sending each observation, the evaluator checks the generated USD
+mesh for each active compact fluid. If the mesh is missing, empty or at least
+90% full, the worker raises `FluidMeshCapacityError` without advancing the
+current layouts. Resume with the same run ID and omit the flag. Also inspect
+PhysX warnings during validation, since observations sample only some physics
+steps. Compare frame quality and outcomes before using a new asset set.
+
+Keep the simulation device set to CPU for this workflow. RoboDojo requests
+GPU dynamics for the particle solver in `BaseEnv.setup_physics`. Selecting
+the CUDA simulation device changes the tensor and scene pipeline, and the
+existing scene manager skips fluid objects in that mode.

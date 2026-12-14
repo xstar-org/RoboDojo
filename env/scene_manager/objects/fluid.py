@@ -13,6 +13,8 @@ from pxr import Gf, PhysxSchema, Sdf, UsdGeom, Vt
 from scipy.spatial import Delaunay
 import torch
 
+from env.scene_manager.fluid_mesh import configure_mesh_capacity, validate_mesh_capacity
+
 
 class FluidObject:
     """
@@ -29,6 +31,7 @@ class FluidObject:
         default_pos: tuple,
         default_ori: tuple,
         scale: tuple = (1.0, 1.0, 1.0),
+        compact_mesh: bool = False,
     ):
         """
         Initialize the FluidObject with configuration, USD assets, and physics setup.
@@ -129,6 +132,10 @@ class FluidObject:
         self.init_particle_positions, self.init_particle_velocities = generate_particles_in_convex_mesh(
             vertices=cloud_points, sphere_diameter=particleSpacing
         )
+        self._mesh_capacity = None
+        if compact_mesh and inst_particle_system_cfg.get("isosurface", True):
+            api = PhysxSchema.PhysxParticleIsosurfaceAPI(self.particle_system.GetPrim())
+            self._mesh_capacity = configure_mesh_capacity(api, len(self.init_particle_positions))
         self.stage.GetPrimAtPath(self.mesh_prim_path).SetActive(False)
 
         self.particle_point_instancer_path = Sdf.Path(self.usd_prim_path).AppendChild("particles")
@@ -236,6 +243,9 @@ class FluidObject:
                 prim_path=self.particle_prototype_path,
                 material_path=color_material_path,
             )
+
+    def validate_mesh_capacity(self):
+        validate_mesh_capacity(self.stage, self.particle_system_path, self._mesh_capacity)
 
     def initialize(self):
         self.init_position, _, _ = self.get_particle_positions()

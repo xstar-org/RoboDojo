@@ -283,6 +283,8 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
             if self.physx_monitor_enabled:
                 self._check_endpose_finite(env_idx_list)
             self.obs_manager.render_for_capture()
+            if self.sim_config.get("compact_fluid_mesh", False):
+                self.scene_manager.validate_fluid_meshes(env_idx_list)
             data = self.obs_manager.get_obs(env_idx_list=env_idx_list)
             data_list = []
             for env_idx in env_idx_list:

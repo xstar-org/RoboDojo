@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
+from env.scene_manager.fluid_mesh import FluidMeshCapacityError
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -95,7 +97,7 @@ class ReadyAfterScene(unittest.TestCase):
         def failed_reset(**kwargs):
             raise ConnectionError("native client retry exhausted")
         env = SimpleNamespace(env_seeds=[0], reset=failed_reset, seed_manager=SimpleNamespace(eval_step=lambda: advanced.append(True)))
-        ns = dict(env=env, enable_monitor=False,
+        ns = dict(env=env, enable_monitor=False, FluidMeshCapacityError=FluidMeshCapacityError,
                   PhysXFatalError=type("PhysXFatalError", (Exception,), {}),
                   PhysXBrokenError=type("PhysXBrokenError", (Exception,), {}),
                   UnStableError=type("UnStableError", (Exception,), {}))
@@ -110,6 +112,14 @@ class ReadyAfterScene(unittest.TestCase):
         env.reset = lambda **kwargs: None
         env.run_eval = timeout
         with self.assertRaisesRegex(TimeoutError, "initial scene pending"):
+            exec(compile(module, str(ROOT / "src/eval_client/main.py"), "exec"), ns)
+        self.assertEqual(advanced, [])
+
+        def capacity_error():
+            raise FluidMeshCapacityError("mesh near capacity")
+
+        env.run_eval = capacity_error
+        with self.assertRaisesRegex(FluidMeshCapacityError, "mesh near capacity"):
             exec(compile(module, str(ROOT / "src/eval_client/main.py"), "exec"), ns)
         self.assertEqual(advanced, [])
 
