@@ -104,6 +104,15 @@ class ReadyAfterScene(unittest.TestCase):
             exec(compile(module, str(ROOT / "src/eval_client/main.py"), "exec"), ns)
         self.assertEqual(advanced, [])
 
+        def timeout():
+            raise TimeoutError("initial scene pending")
+
+        env.reset = lambda **kwargs: None
+        env.run_eval = timeout
+        with self.assertRaisesRegex(TimeoutError, "initial scene pending"):
+            exec(compile(module, str(ROOT / "src/eval_client/main.py"), "exec"), ns)
+        self.assertEqual(advanced, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -393,9 +393,9 @@ def main():
 
         except UnStableError:
             env.seed_manager.eval_step()
-        except ConnectionError:
-            # An unavailable policy is not an unstable layout. Preserve the
-            # connection failure instead of silently skipping this episode.
+        except (ConnectionError, TimeoutError):
+            # Policy and observation-provider outages can span many batches.
+            # Let the coordinator retry the same layouts once service returns.
             raise
         except Exception as e:
             import traceback
