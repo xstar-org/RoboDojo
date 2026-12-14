@@ -331,8 +331,11 @@ class CameraView(XFormPrim):
         else:
             # define internal variables
             channels = spec["channels"]
-            # rgb uses rgba (4 channels), not 3
-            output_channels = channels  # Use channels directly (rgb has 4 channels from rgba)
+            # RGB and RGBA share a four-channel source. Drop alpha in the
+            # untile kernel only for an explicitly packed RGB destination.
+            output_channels = channels
+            if annotator_type == "rgb" and getattr(out, "shape", ())[-1:] == (3,):
+                output_channels = 3
             width, height = self.camera_resolution
             num_cameras = len(self.prims)
 
