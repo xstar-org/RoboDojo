@@ -10,6 +10,7 @@ from omegaconf import DictConfig, OmegaConf
 from omni.physx import acquire_physx_interface
 
 from env.environment.isaac.isaac_rl_env import IsaacRLEnv
+from env.environment.physx_capacity import compact_limits, make_capacity_check
 from env.seeding import seed_everywhere
 
 DEFAULT_SIM_DEVICE = "cpu"
@@ -109,6 +110,7 @@ class BaseEnv(gym.Env):
             self.use_fabric = True
         self.sim = None
         self.stage = get_current_stage()
+        self._check_capacity = None
         self.interactiveSceneCfg = kwargs.get("interactiveSceneCfg", None)
 
     def launch_sim(self, config):
@@ -151,6 +153,8 @@ class BaseEnv(gym.Env):
         except Exception:
             traceback.print_exc()
             raise
+        if self.config.get("compact_physx_buffers", False):
+            self._check_capacity = make_capacity_check(get_current_stage())
         self.env_spacing = config.scene.env_spacing
         self.sim.env_spacing = self.env_spacing
         self.env_origins = self.sim.scene.env_origins
@@ -172,6 +176,8 @@ class BaseEnv(gym.Env):
             config (DictConfig): The configuration for the environment. This comes from hydra yaml.
         """
         physx_config = _resolve_sim_section(DEFAULT_PHYSX_CONFIG, self.config.get("physx"))
+        if self.config.get("compact_physx_buffers", False):
+            physx_config.update(compact_limits(self.config))
         render_config = _resolve_sim_section(DEFAULT_RENDER_CONFIG, self.config.get("render"))
         frequency_settings = _resolve_sim_section(
             DEFAULT_FREQUENCY_SETTINGS,
@@ -186,6 +192,8 @@ class BaseEnv(gym.Env):
         sim backend step
         """
         self.sim.sim_step(render=render)
+        if self._check_capacity is not None:
+            self._check_capacity()
 
     def setup_physics(self, sim: IsaacRLEnv):
         """

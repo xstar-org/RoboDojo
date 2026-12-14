@@ -70,3 +70,21 @@ Keep the simulation device set to CPU for this workflow. RoboDojo requests
 GPU dynamics for the particle solver in `BaseEnv.setup_physics`. Selecting
 the CUDA simulation device changes the tensor and scene pipeline, and the
 existing scene manager skips fluid objects in that mode.
+
+## Small evaluation batches on a shared simulation GPU
+
+On Isaac Sim 5.1 the optional `--compact_physx_buffers` flag reduces the
+rigid contact, found/lost aggregate pair and total aggregate pair capacities
+to 1,048,576 entries each. It is independent of `--compact_fluid_mesh`.
+Use the CPU/USD pipeline with one to five environments per process and
+decimation 1. The flag rejects explicit overrides of these three limits.
+Physics frequencies, iterations, particle counts and rendering stay unchanged.
+
+Each simulation step checks the three usage counters. Missing statistics
+or a counter at 90% of its capacity abort the batch before it is recorded.
+Resume the same run without this flag and check the SDK log for overflow
+warnings. Use separate run IDs, temporary directories and Kit portable
+roots when running multiple clients. Allocate disjoint tasks or layouts
+before launching clients. `scripts/eval_parallel.py` repeats the workload
+and should only be used for load tests. Compare per-layout scores against
+the serial baseline before using this mode for evaluation.

@@ -29,12 +29,17 @@ policy_server_url=""
 batch_cpu_controls=false
 defer_usd_writeback=false
 compact_fluid_mesh=false
+compact_physx_buffers=false
 extra_args=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --batch_cpu_controls)
       batch_cpu_controls=true
+      shift
+      ;;
+    --compact_physx_buffers)
+      compact_physx_buffers=true
       shift
       ;;
     --compact_fluid_mesh)
@@ -136,6 +141,9 @@ echo "[INFO] num_envs        = ${num_envs}"
 extra_args=()
 if [[ "$batch_cpu_controls" == true ]]; then
   extra_args+=(--batch_cpu_controls)
+fi
+if [[ "$compact_physx_buffers" == true ]]; then
+  extra_args+=(--compact_physx_buffers)
 fi
 if [[ "$compact_fluid_mesh" == true ]]; then
   extra_args+=(--compact_fluid_mesh)
