@@ -51,7 +51,9 @@ disabled, pass `--compact_fluid_mesh` to `scripts/eval_policy.sh` or
 `--defer_usd_writeback`. The flag is off by default.
 
 For each isosurface with 1–8,192 particles and no authored capacity, this
-option sets the PhysX output limits to 262,144 vertices and 524,288 triangles.
+option budgets 32 vertices per particle, rounded up to the next power of
+two with a minimum of 16,384 and a maximum of 262,144 vertices. The triangle
+limit is twice the vertex limit. This sizes each surface independently.
 The stock 5.1 values are 1,048,576 and 2,097,152. The particle spacing,
 physical properties, surface extraction grid, smoothing, camera settings
 and simulation cadence remain unchanged. The count threshold is a heuristic

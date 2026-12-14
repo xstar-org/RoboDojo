@@ -24,6 +24,26 @@ class FluidMeshTest(unittest.TestCase):
         validate_mesh_capacity(self.stage, self.path, capacity)
         self.stage.GetPrimAtPath.assert_called_once_with(self.path + "/Isosurface")
 
+    def test_small_surfaces_have_independent_limits(self):
+        for particles, vertices in [
+            (1, 16384), (512, 16384), (513, 32768), (1024, 32768),
+            (1025, 65536), (2048, 65536), (2049, 131072),
+            (4096, 131072), (4097, 262144), (8192, 262144),
+        ]:
+            with self.subTest(particles=particles):
+                capacity = configure_mesh_capacity(self.api, particles)
+                self.assertEqual(capacity, (vertices, 2 * vertices))
+                self.vertices.Set.assert_called_with(vertices)
+                self.triangles.Set.assert_called_with(2 * vertices)
+                mesh = self.stage.GetPrimAtPath.return_value
+                attrs = mesh.GetAttribute.return_value
+                attrs.Get.side_effect = [range(3000), range(6000)]
+                validate_mesh_capacity(self.stage, self.path, capacity)
+                for values in ([range(vertices)], [range(100), range(2 * vertices)]):
+                    attrs.Get.side_effect = values
+                    with self.assertRaises(FluidMeshCapacityError):
+                        validate_mesh_capacity(self.stage, self.path, capacity)
+
     def test_skip_large_empty_and_authored_systems(self):
         for n, authored in [(8193, False), (0, False), (6072, True)]:
             with self.subTest(count=n, authored=authored):

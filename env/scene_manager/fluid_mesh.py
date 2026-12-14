@@ -14,7 +14,11 @@ def configure_mesh_capacity(api, particle_count):
     triangles = api.GetMaxTrianglesAttr()
     if vertices.HasAuthoredValueOpinion() or triangles.HasAuthoredValueOpinion():
         return None
-    capacity = (262144, 524288)
+    # The small pouring scenes can contain three distinct surfaces per
+    # environment. Size each independently. A particle count is a heuristic,
+    # so the observation-time overflow guard remains mandatory.
+    vertex_limit = 1 << max(14, (int(particle_count) * 32 - 1).bit_length())
+    capacity = (vertex_limit, vertex_limit * 2)
     if not vertices.Set(capacity[0]) or not triangles.Set(capacity[1]):
         raise FluidMeshCapacityError("Cannot set fluid mesh limits. Retry without --compact_fluid_mesh")
     return capacity
