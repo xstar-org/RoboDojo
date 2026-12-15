@@ -14,14 +14,7 @@ for all requested environment IDs, including tails and terminated environments,
 and task-score comparisons. Successful image decoding alone does not establish
 equivalent camera inputs or task performance.
 
-## Measuring evaluation throughput
-
-Use a fixed task, seed, layout list, renderer and camera resolution on both
-revisions. Record the renderer from Kit after reset. Keep physics settings,
-policy history, video recording and the number of active environments equal.
-For an action window, divide the change in `sum(env.take_action_cnt)` by
-elapsed wall time. Report initialization, retries and idle time separately.
-Record the number of environments still active at the end of the window.
+## RGB packing and pixel parity
 
 The capture manager allocates three channels for RGB. The Warp kernel reads
 four channels per source pixel and writes the first three while splitting
@@ -32,13 +25,4 @@ same annotator twice before the next render, once with the preallocated RGB
 buffer and once without an output buffer. Compare the first three channels
 for every environment and every camera with exact array equality.
 
-For tasks with PhysX monitoring, check the stdout buffer if startup stops
-during collision cooking. On Linux, if the enlarged pipe is smaller than
-64 KiB, the monitor tries a local socket pair and keeps the pipe if that
-fallback is unavailable. This absorbs bursts while Python cannot drain logs.
-It does not eliminate backpressure from sustained output.
-
-When an observation provider or policy raises a connection error or timeout,
-the evaluation worker propagates the error. Resume with the same run ID once
-the dependency is available. A coordinator should defer that task and schedule
-ready tasks first. Avoid immediately restarting a worker on a missing input.
+See [Evaluation performance](evaluation-performance.md) for throughput measurement and troubleshooting.

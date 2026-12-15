@@ -39,6 +39,7 @@ class TaskEnv(BaseEnv):
             use_fabric=self.use_fabric,
             seeds_per_env=self.env_seed_list,
             scene_config=self.scene_config,
+            compact_fluid_mesh=self.sim_config.compact_fluid_mesh,
             task_config=config.task_env,
         )
 

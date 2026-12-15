@@ -5,6 +5,9 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
+from env.environment.physx_capacity import PhysXCapacityError
+from env.scene_manager.fluid_mesh import FluidMeshCapacityError
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -95,7 +98,8 @@ class ReadyAfterScene(unittest.TestCase):
         def failed_reset(**kwargs):
             raise ConnectionError("native client retry exhausted")
         env = SimpleNamespace(env_seeds=[0], reset=failed_reset, seed_manager=SimpleNamespace(eval_step=lambda: advanced.append(True)))
-        ns = dict(env=env, enable_monitor=False,
+        ns = dict(env=env, enable_monitor=False, FluidMeshCapacityError=FluidMeshCapacityError,
+                  PhysXCapacityError=PhysXCapacityError,
                   PhysXFatalError=type("PhysXFatalError", (Exception,), {}),
                   PhysXBrokenError=type("PhysXBrokenError", (Exception,), {}),
                   UnStableError=type("UnStableError", (Exception,), {}))
@@ -110,6 +114,22 @@ class ReadyAfterScene(unittest.TestCase):
         env.reset = lambda **kwargs: None
         env.run_eval = timeout
         with self.assertRaisesRegex(TimeoutError, "initial scene pending"):
+            exec(compile(module, str(ROOT / "src/eval_client/main.py"), "exec"), ns)
+        self.assertEqual(advanced, [])
+
+        def capacity_error():
+            raise FluidMeshCapacityError("mesh near capacity")
+
+        def contact_error():
+            raise PhysXCapacityError("contacts near capacity")
+
+        env.run_eval = contact_error
+        with self.assertRaisesRegex(PhysXCapacityError, "contacts near capacity"):
+            exec(compile(module, str(ROOT / "src/eval_client/main.py"), "exec"), ns)
+        self.assertEqual(advanced, [])
+
+        env.run_eval = capacity_error
+        with self.assertRaisesRegex(FluidMeshCapacityError, "mesh near capacity"):
             exec(compile(module, str(ROOT / "src/eval_client/main.py"), "exec"), ns)
         self.assertEqual(advanced, [])
 
