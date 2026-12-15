@@ -8,3 +8,7 @@ scene:
 # Defer intermediate CPU physics USD writes until the final control step.
 # Unsupported backends/tasks retain their original writeback behavior.
 defer_usd_writeback: false
+
+# Optional memory limits for small evaluation batches.
+compact_physx_buffers: false
+compact_fluid_mesh: false

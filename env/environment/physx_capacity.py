@@ -14,10 +14,10 @@ LIMITS = {
 }
 
 
-def compact_limits(config):
+def compact_limits(config, *, device, use_fabric):
     if not 1 <= config.scene.num_envs <= 5 or config.decimation != 1:
         raise ValueError("Compact PhysX buffers require 1-5 environments and decimation 1")
-    if config.get("device", "cpu") != "cpu" or config.get("use_fabric", False):
+    if device != "cpu" or use_fabric:
         raise ValueError("Compact PhysX buffers require the CPU/USD pipeline")
     custom = config.get("physx") or {}
     if any(field in custom for field in LIMITS):

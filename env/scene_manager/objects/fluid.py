@@ -104,11 +104,12 @@ class FluidObject:
         self.particle_system.CreateMaxVelocityAttr().Set(inst_particle_system_cfg.get("max_velocity", 2.5))
 
         # Apply optional particle system APIs
+        isosurface = inst_particle_system_cfg.get("isosurface", True)
         if inst_particle_system_cfg.get("smoothing", False):
             PhysxSchema.PhysxParticleSmoothingAPI.Apply(self.particle_system.GetPrim())
         if inst_particle_system_cfg.get("anisotropy", False):
             PhysxSchema.PhysxParticleAnisotropyAPI.Apply(self.particle_system.GetPrim())
-        if inst_particle_system_cfg.get("isosurface", True):
+        if isosurface:
             PhysxSchema.PhysxParticleIsosurfaceAPI.Apply(self.particle_system.GetPrim())
 
         # --- 5. Particle Generation and Instancing ---
@@ -133,7 +134,7 @@ class FluidObject:
             vertices=cloud_points, sphere_diameter=particleSpacing
         )
         self._mesh_capacity = None
-        if compact_mesh and inst_particle_system_cfg.get("isosurface", True):
+        if compact_mesh and isosurface:
             api = PhysxSchema.PhysxParticleIsosurfaceAPI(self.particle_system.GetPrim())
             self._mesh_capacity = configure_mesh_capacity(api, len(self.init_particle_positions))
         self.stage.GetPrimAtPath(self.mesh_prim_path).SetActive(False)
@@ -177,7 +178,7 @@ class FluidObject:
 
         particle_prototype_sphere = UsdGeom.Sphere.Get(self.stage, proto_path)
         particle_prototype_sphere.CreateRadiusAttr().Set(fluid_rest_offset)
-        if inst_particle_system_cfg.get("isosurface", True):
+        if isosurface:
             UsdGeom.Imageable(particle_prototype_sphere).MakeInvisible()
 
         # --- 6. Initial Material and Physics Properties Setup ---

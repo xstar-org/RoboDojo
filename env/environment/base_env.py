@@ -153,7 +153,7 @@ class BaseEnv(gym.Env):
         except Exception:
             traceback.print_exc()
             raise
-        if self.config.get("compact_physx_buffers", False):
+        if self.config.compact_physx_buffers:
             self._check_capacity = make_capacity_check(get_current_stage())
         self.env_spacing = config.scene.env_spacing
         self.sim.env_spacing = self.env_spacing
@@ -176,8 +176,8 @@ class BaseEnv(gym.Env):
             config (DictConfig): The configuration for the environment. This comes from hydra yaml.
         """
         physx_config = _resolve_sim_section(DEFAULT_PHYSX_CONFIG, self.config.get("physx"))
-        if self.config.get("compact_physx_buffers", False):
-            physx_config.update(compact_limits(self.config))
+        if self.config.compact_physx_buffers:
+            physx_config.update(compact_limits(self.config, device=self.device, use_fabric=self.use_fabric))
         render_config = _resolve_sim_section(DEFAULT_RENDER_CONFIG, self.config.get("render"))
         frequency_settings = _resolve_sim_section(
             DEFAULT_FREQUENCY_SETTINGS,
