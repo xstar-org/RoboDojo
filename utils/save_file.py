@@ -91,7 +91,7 @@ class VideoStreamWriter:
                 f"Frame shape {tuple(frame.shape)} does not match writer ({self.height}x{self.width}x{self.channels})."
             )
         frame = np.ascontiguousarray(frame, dtype=np.uint8)
-        self.proc.stdin.write(frame.tobytes())
+        self.proc.stdin.write(memoryview(frame).cast("B"))
         self.n_frames += 1
 
     def close(self, *, announce: bool = True) -> None:

@@ -37,7 +37,7 @@ def manager(sim6):
         views.append(view)
         return view
 
-    namespace = dict(List=List, DictConfig=object, CameraManager=object,
+    namespace = dict(List=List, IsaacRLEnv=object, DictConfig=object, CameraManager=object,
                      torch=SimpleNamespace(device=object), deepcopy=deepcopy,
                      is_sim6=lambda: sim6, CameraView=create_view,
                      OmegaConf=SimpleNamespace(to_container=lambda c, **kw: dict(c), create=Config))
@@ -66,10 +66,34 @@ class CameraRuntimeTests(unittest.TestCase):
                     m.init_cameras()
                     self.assertEqual(len(views), count)
                     self.assertEqual(len(m._output_buffers), count)
+                    self.assertEqual(m._output_buffers[0]["rgb"], (2, 480, 640, 3))
                     data = m._read_camera(env_ids=[1], cam_ids=[0, 1, 2])
                     labels = [row["rgb"][0]["data"].label for row in data]
                     expected = [(0, 1), (1, 1), (2, 1)] if sim6 else [(0, 1)] * 3
                     self.assertEqual(labels, expected)
+
+    def test_rgb_packing_keeps_source_stride_and_explicit_rgba(self):
+        source = SOURCE.with_name("camera_view.py")
+        tree = ast.parse(source.read_text())
+        method, = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "get_data"]
+        launches = []
+        warp = SimpleNamespace(
+            launch=lambda **kw: launches.append(kw["inputs"][4:6]),
+            zeros=lambda shape, **kw: SimpleNamespace(shape=shape, device="cuda"),
+        )
+        spec = dict(name="rgba", channels=4, dtype="uint8")
+        ns = dict(wp=warp, reshape_tiled_image=object(), ANNOTATOR_SPEC={"rgb": spec, "rgba": spec})
+        import __future__
+        module = ast.Module(body=[method], type_ignores=[])
+        exec(compile(module, str(source), "exec", flags=__future__.annotations.compiler_flag), ns)
+        raw = SimpleNamespace(device="cuda", flatten=lambda: None)
+        view = SimpleNamespace(_annotators={"rgba": SimpleNamespace(get_data=lambda **kw: raw)},
+                               camera_resolution=(4, 2), tiled_resolution=(8, 2), prims=[0, 1])
+        packed = warp.zeros((2, 2, 4, 3))
+        self.assertIs(ns["get_data"](view, "rgb", out=packed)[0], packed)
+        ns["get_data"](view, "rgba", out=packed)
+        ns["get_data"](view, "rgb")
+        self.assertEqual(launches, [[4, 3], [4, 4], [4, 4]])
 
     def test_sim6_waits_once_and_does_not_retarget_or_advance_physics(self):
         m, _, events, context = manager(True)

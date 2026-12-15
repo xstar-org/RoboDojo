@@ -13,3 +13,16 @@ VPP2 backend batch API. Acceptance requires distinct valid head/left/right frame
 for all requested environment IDs, including tails and terminated environments,
 and task-score comparisons. Successful image decoding alone does not establish
 equivalent camera inputs or task performance.
+
+## RGB packing and pixel parity
+
+The capture manager allocates three channels for RGB. The Warp kernel reads
+four channels per source pixel and writes the first three while splitting
+tiles. This transfers 25% fewer bytes for RGB and avoids strided RGB copies
+in the CPU observation and video paths. The renderer, synchronization passes,
+reset warmup and camera order stay unchanged. To check pixel parity, read the
+same annotator twice before the next render, once with the preallocated RGB
+buffer and once without an output buffer. Compare the first three channels
+for every environment and every camera with exact array equality.
+
+See [Evaluation performance](evaluation-performance.md) for throughput measurement and troubleshooting.

@@ -1,11 +1,12 @@
 import ast,os,unittest
+from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace as NS, MethodType
 import numpy as np
 R=Path(os.environ.get('CODEX_IK_REPO',str(Path(__file__).resolve().parents[1])))
 node=next(n for n in ast.walk(ast.parse((R/'src/eval_client/eval_env.py').read_text(encoding='utf-8')))if isinstance(n,ast.FunctionDef)and n.name=='take_action_batch')
-ns=dict(os=os,np=np,deepcopy=deepcopy)
+ns=dict(os=os,np=np,deepcopy=deepcopy,deferred_usd_writeback=lambda *_: nullcontext())
 exec(compile(ast.Module(body=[node],type_ignores=[]),'actual_frozen_take_action_batch','exec'),ns)
 run=ns['take_action_batch']
 manager_node=next(n for n in ast.walk(ast.parse((R/'env/robot_manager/robot_manager.py').read_text(encoding='utf-8')))if isinstance(n,ast.FunctionDef)and n.name=='solve_ik_batch')

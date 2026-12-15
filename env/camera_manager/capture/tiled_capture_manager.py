@@ -158,7 +158,7 @@ class TiledCaptureManager:
                 if spec is None:
                     continue
 
-                channels = spec["channels"]
+                channels = 3 if annotator_name == "rgb" else spec["channels"]
                 shape = (self.num_envs, height, width, channels)
 
                 # Pre-allocate warp array on CUDA to reuse memory

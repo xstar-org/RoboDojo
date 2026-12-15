@@ -42,6 +42,7 @@ import atexit
 import fcntl
 import os
 import re
+import socket
 import sys
 import threading
 import time
@@ -355,6 +356,33 @@ class PhysXWarningMonitor:
         except Exception:
             pass
 
+    def _capture_stream(self) -> tuple[int, int]:
+        """Keep Kit log bursts from blocking while the reader waits for the GIL."""
+        r, w = os.pipe()
+        self._enlarge_pipe(r)
+        try:
+            if fcntl.fcntl(r, fcntl.F_GETPIPE_SZ) >= 65536:
+                return r, w
+            # Containers may deny F_SETPIPE_SZ on an 8 KiB pipe. A local
+            # stream socket also supports dup2/read and preserves EOF.
+            reader, writer = socket.socketpair()
+        except (AttributeError, OSError):
+            return r, w
+        with reader, writer:
+            try:
+                writer.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, self.DESIRED_PIPE_BYTES)
+            except OSError:
+                pass  # The default socket buffer may already be large enough.
+            try:
+                capacity = writer.getsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF)
+            except OSError:
+                return r, w
+            if capacity < 65536:
+                return r, w
+            os.close(r)
+            os.close(w)
+            return reader.detach(), writer.detach()
+
     def _check_fatal(self, line: bytes) -> None:
         """Scan a single log line for the fatal kernel-failure pattern.
 
@@ -478,8 +506,7 @@ class PhysXWarningMonitor:
         # 3) For each target fd, build the pipe and remember the saved fd so we
         #    can both echo back to the original terminal/tee AND reattach later.
         for target_fd in self._TARGET_FDS:
-            r, w = os.pipe()
-            self._enlarge_pipe(r)
+            r, w = self._capture_stream()
             saved_fd = os.dup(target_fd)
             os.dup2(w, target_fd)
             os.close(w)
@@ -605,8 +632,7 @@ class PhysXWarningMonitor:
         if self._shutdown:
             return
         try:
-            r, w = os.pipe()
-            self._enlarge_pipe(r)
+            r, w = self._capture_stream()
             # Claim target_fd back. This may race with another Kit dup2 -- if
             # so, the next EOF will trigger another reattach.
             os.dup2(w, target_fd)

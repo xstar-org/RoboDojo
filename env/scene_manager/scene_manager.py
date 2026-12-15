@@ -37,6 +37,7 @@ class SceneManager:
         task_config: DictConfig,
         use_fabric: bool = False,
         seeds_per_env: Sequence[int] | None = None,
+        compact_fluid_mesh: bool = False,
     ):
         """Initialize the SceneManager for managing multiple parallel environments and their objects.
 
@@ -53,6 +54,9 @@ class SceneManager:
         self.device = torch.device(device)
         self.env_spacing = env_spacing
         self.use_fabric = use_fabric
+        if compact_fluid_mesh and (self.device.type != "cpu" or use_fabric):
+            raise ValueError("Compact fluid meshes require the CPU/USD pipeline without Fabric")
+        self.compact_fluid_mesh = compact_fluid_mesh
         self.stage = get_current_stage()
         self.sim: IsaacRLEnv | None = None
         self.layout_manager = LayoutManager(
@@ -572,6 +576,7 @@ class SceneManager:
             )
         elif obj_type == "fluid":
             return FluidObject(
+                compact_mesh=self.compact_fluid_mesh,
                 env_origin=self.sim.scene.env_origins[env_id],
                 **{k: v for k, v in base_args.items() if k != "primitive_type"},
             )
@@ -582,6 +587,11 @@ class SceneManager:
             )
         else:
             raise ValueError(f"Invalid object type: {obj_type}")
+
+    def validate_fluid_meshes(self, env_ids):
+        for env_id in env_ids:
+            for fluid in self._fluid_objects[env_id].values():
+                fluid.validate_mesh_capacity()
 
     def spawn_scene_objects(self, env_id: int, exclude_types: List[str] | None = None):
         """Reset objects for the specified environment.
